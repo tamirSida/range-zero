@@ -1,0 +1,9 @@
+[build]
+  command = "next build"
+  publish = ".next"
+
+# @netlify/plugin-nextjs picks up Next.js automatically and packages
+# app/api/**/route.ts handlers as Netlify Functions — no separate
+# netlify/functions/ directory needed for the MVP.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
