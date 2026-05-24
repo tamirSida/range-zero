@@ -1,31 +1,17 @@
-// A4 aspect 1:1.414 — matches the backend's WARPED_H. Used for hit-coord
-// math and as a fallback when the server's response doesn't include
-// dimensions. Keep in sync with backend/app/pipeline.py.
-export const WARPED_W = 800;
-export const WARPED_H = 1131;
-
 export type Point = { x: number; y: number };
 
-/** Four image-space corners in order: top-left, top-right, bottom-right, bottom-left. */
+/** Four image-space corners in tap order — used for the 4 diamond vertices
+ *  (top, right, bottom, left). Same shape as the original 4-paper-corner
+ *  type so the picker UI didn't need a rename. */
 export type Corners = [Point, Point, Point, Point];
-
-export type HitClassification = "new" | "previous" | "uncertain";
-
-export type HitCandidate = {
-  id: string;
-  x: number;
-  y: number;
-  confidence: number;
-  classification: HitClassification;
-  source: "auto_detected" | "manual";
-};
 
 export type Hit = {
   id: string;
+  /** Canonical normalized x in [0,1] within the diamond reference frame. */
   x: number;
+  /** Canonical normalized y in [0,1] within the diamond reference frame. */
   y: number;
   roundNumber: number;
-  source: "auto_detected" | "manual";
 };
 
 export type Round = {
@@ -40,8 +26,5 @@ export type Session = {
   createdAt: string;
   targetType: "fixed_grid_target";
   expectedShotsPerRound: number;
-  /** Base64 JPEG of the warped unfired target — captured before any shots.
-   * Round detection diffs the current photo against this. */
-  baselineImageB64?: string;
   rounds: Round[];
 };

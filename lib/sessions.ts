@@ -53,14 +53,6 @@ export async function appendRound(
   });
 }
 
-export async function saveBaseline(
-  sessionId: string,
-  baselineImageB64: string,
-): Promise<void> {
-  const ref = doc(getDb(), SESSIONS, sessionId);
-  await updateDoc(ref, { baselineImageB64 });
-}
-
 export function previousHits(session: Session): Hit[] {
   return session.rounds.flatMap((r) => r.confirmedHits);
 }

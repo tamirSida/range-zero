@@ -43,7 +43,6 @@ export default function SessionPage(props: PageProps<"/sessions/[id]">) {
   }
 
   const nextRound = session.rounds.length + 1;
-  const hasBaseline = Boolean(session.baselineImageB64);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-6">
@@ -51,39 +50,12 @@ export default function SessionPage(props: PageProps<"/sessions/[id]">) {
         <Link href="/" className="text-xs text-zinc-500 underline">
           ← All sessions
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Session
-        </h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Session</h1>
         <p className="font-mono text-xs text-zinc-500">{session.sessionId}</p>
         <p className="text-sm text-zinc-600">
           Expected shots/round: {session.expectedShotsPerRound}
         </p>
       </header>
-
-      <section
-        className={`flex items-center justify-between gap-3 rounded border px-3 py-2 text-sm ${
-          hasBaseline
-            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-            : "border-amber-200 bg-amber-50 text-amber-800"
-        }`}
-      >
-        <div>
-          <div className="font-medium">
-            Baseline: {hasBaseline ? "captured ✓" : "missing"}
-          </div>
-          {!hasBaseline && (
-            <div className="text-xs">
-              Capture an unfired-target photo before round 1.
-            </div>
-          )}
-        </div>
-        <Link
-          href={`/sessions/${session.sessionId}/baseline`}
-          className="rounded border border-current px-3 py-1 text-xs font-medium"
-        >
-          {hasBaseline ? "Re-capture" : "Capture"}
-        </Link>
-      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">Rounds</h2>
@@ -111,18 +83,12 @@ export default function SessionPage(props: PageProps<"/sessions/[id]">) {
         </ul>
       </section>
 
-      {hasBaseline ? (
-        <Link
-          href={`/sessions/${session.sessionId}/round?n=${nextRound}`}
-          className="rounded bg-black px-4 py-2 text-center text-sm font-medium text-white"
-        >
-          Start round {nextRound}
-        </Link>
-      ) : (
-        <div className="rounded bg-zinc-200 px-4 py-2 text-center text-sm text-zinc-500">
-          Capture baseline first
-        </div>
-      )}
+      <Link
+        href={`/sessions/${session.sessionId}/round?n=${nextRound}`}
+        className="rounded bg-black px-4 py-2 text-center text-sm font-medium text-white"
+      >
+        Start round {nextRound}
+      </Link>
     </main>
   );
 }

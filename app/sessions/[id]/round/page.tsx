@@ -5,19 +5,17 @@ import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useState } from "react";
 
 import CornerPicker from "@/components/CornerPicker";
-import HitVerifier from "@/components/HitVerifier";
-import { detect } from "@/lib/cv/api";
+import HitPicker, { type NewHit } from "@/components/HitPicker";
 import { averagePoint } from "@/lib/cv/average";
-import type {
-  Corners,
-  Hit,
-  HitCandidate,
-  Round,
-  Session,
-} from "@/lib/cv/types";
+import {
+  CANONICAL_DIAMOND_VERTICES,
+  type Matrix3x3,
+  solveHomography,
+} from "@/lib/cv/homography";
+import type { Corners, Hit, Round, Session } from "@/lib/cv/types";
 import { appendRound, getSession, previousHits } from "@/lib/sessions";
 
-type Step = "capture" | "align" | "detecting" | "verify" | "saved";
+type Step = "capture" | "align" | "mark" | "saved";
 
 export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
   const router = useRouter();
@@ -30,12 +28,11 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [step, setStep] = useState<Step>("capture");
   const [image, setImage] = useState<HTMLImageElement | null>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [warped, setWarped] = useState<HTMLCanvasElement | null>(null);
-  const [candidates, setCandidates] = useState<HitCandidate[]>([]);
+  const [homography, setHomography] = useState<Matrix3x3 | null>(null);
+  const [savedRound, setSavedRound] = useState<Round | null>(null);
+  const [confirmedHits, setConfirmedHits] = useState<Hit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [savedRound, setSavedRound] = useState<Round | null>(null);
 
   useEffect(() => {
     getSession(sessionId)
@@ -50,7 +47,6 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
     const img = new Image();
     img.onload = () => {
       setImage(img);
-      setImageFile(file);
       setStep("align");
       URL.revokeObjectURL(url);
     };
@@ -61,45 +57,29 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
     img.src = url;
   }
 
-  const handleCornersConfirmed = useCallback(
-    async (corners: Corners) => {
-      if (!imageFile || !session) return;
-      if (!session.baselineImageB64) {
-        setError("Session has no baseline yet — capture one before shooting.");
-        return;
-      }
-      setStep("detecting");
-      setError(null);
-      try {
-        const result = await detect({
-          imageFile,
-          corners,
-          baselineImageB64: session.baselineImageB64,
-          previousHits: previousHits(session),
-        });
-        setWarped(result.warped);
-        setCandidates(result.candidates);
-        setStep("verify");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-        setStep("align");
-      }
-    },
-    [imageFile, session],
-  );
+  const handleVerticesConfirmed = useCallback((corners: Corners) => {
+    const H = solveHomography(corners, CANONICAL_DIAMOND_VERTICES);
+    if (!H) {
+      setError(
+        "Could not align — the four taps look collinear or too close. Re-tap the diamond vertices.",
+      );
+      return;
+    }
+    setHomography(H);
+    setError(null);
+    setStep("mark");
+  }, []);
 
-  async function confirmRound() {
+  async function handleConfirmHits(newHits: NewHit[]) {
     if (!session) return;
     setSaving(true);
     setError(null);
     try {
-      const newCandidates = candidates.filter((c) => c.classification === "new");
-      const hits: Hit[] = newCandidates.map((c) => ({
-        id: c.id,
-        x: c.x,
-        y: c.y,
+      const hits: Hit[] = newHits.map((h) => ({
+        id: h.id,
+        x: h.x,
+        y: h.y,
         roundNumber,
-        source: c.source,
       }));
       const avg = averagePoint(hits) ?? { x: 0, y: 0 };
       const round: Round = {
@@ -110,6 +90,7 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
       };
       await appendRound(session.sessionId, round);
       setSavedRound(round);
+      setConfirmedHits(hits);
       setStep("saved");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -131,31 +112,6 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
         <p className="text-sm text-zinc-500">Session not found.</p>
         <Link className="text-sm underline" href="/">
           Back
-        </Link>
-      </main>
-    );
-  }
-  if (!session.baselineImageB64) {
-    return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-6">
-        <Link
-          href={`/sessions/${sessionId}`}
-          className="text-xs text-zinc-500 underline"
-        >
-          ← Session
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Baseline required
-        </h1>
-        <p className="text-sm text-zinc-600">
-          Detection works by diffing each round photo against an unfired-target
-          baseline. Capture one before starting round {roundNumber}.
-        </p>
-        <Link
-          href={`/sessions/${sessionId}/baseline`}
-          className="rounded bg-black px-4 py-2 text-center text-sm font-medium text-white"
-        >
-          Capture baseline
         </Link>
       </main>
     );
@@ -189,8 +145,8 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
         <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4">
           <h2 className="text-base font-medium">Capture target photo</h2>
           <p className="text-xs text-zinc-500">
-            Keep the full target in frame, paper edges visible, minimize
-            shadows. Camera will open on phones.
+            Keep the full diamond in frame so all four of its sharp vertices
+            are clearly visible. Camera will open on phones.
           </p>
           <label
             htmlFor={`upload-${roundNumber}`}
@@ -211,63 +167,50 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
 
       {step === "align" && image && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-base font-medium">Align corners</h2>
-          <p className="text-xs text-zinc-500">
-            Tap the four paper corners in order: top-left → top-right →
-            bottom-right → bottom-left.
-          </p>
-          <CornerPicker image={image} onConfirm={handleCornersConfirmed} />
+          <h2 className="text-base font-medium">Align — tap diamond vertices</h2>
+          <CornerPicker image={image} onConfirm={handleVerticesConfirmed} />
         </section>
       )}
 
-      {step === "detecting" && (
-        <section className="flex flex-col items-center gap-3 py-12">
-          <p className="text-sm text-zinc-500">
-            Uploading photo and detecting hits…
-          </p>
-          <p className="text-xs text-zinc-400">
-            (1–4s on wifi, longer on cellular)
-          </p>
-        </section>
-      )}
-
-      {step === "verify" && warped && (
+      {step === "mark" && image && homography && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-base font-medium">Verify hits</h2>
+          <h2 className="text-base font-medium">Mark hits</h2>
           <p className="text-xs text-zinc-500">
-            Tap a marker to change its classification or delete it. Use{" "}
-            <span className="font-mono">+ Add hit</span> for missed shots
-            (e.g. hits on the black diamond).
+            Gray dots are hits from previous rounds (projected onto this
+            photo). Tap each <span className="font-medium">new</span> bullet
+            hole. Tap a red dot again to remove it.
           </p>
-          <HitVerifier
-            warped={warped}
-            candidates={candidates}
+          <HitPicker
+            image={image}
+            homography={homography}
+            previousHits={previousHits(session)}
             expectedNew={session.expectedShotsPerRound}
-            onChange={setCandidates}
-            onConfirm={confirmRound}
+            onConfirm={handleConfirmHits}
             confirming={saving}
           />
         </section>
       )}
 
-      {step === "saved" && warped && savedRound && (
+      {step === "saved" && image && homography && savedRound && (
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-medium">
             Round {roundNumber} saved
           </h2>
           <p className="text-sm text-zinc-600">
-            Confirmed hits: {savedRound.confirmedHits.length} · Average:{" "}
+            Confirmed hits: {savedRound.confirmedHits.length} · Average (canonical):{" "}
             ({savedRound.averagePoint.x.toFixed(3)},{" "}
             {savedRound.averagePoint.y.toFixed(3)})
           </p>
-          <HitVerifier
-            warped={warped}
-            candidates={candidates}
+          <HitPicker
+            image={image}
+            homography={homography}
+            previousHits={previousHits(session)}
             expectedNew={session.expectedShotsPerRound}
             averagePoint={savedRound.averagePoint}
-            onChange={() => {}}
             onConfirm={() => {}}
           />
+          {/* hint to the type-checker that confirmedHits is consumed */}
+          <input type="hidden" value={confirmedHits.length} readOnly />
           <div className="flex gap-2">
             <Link
               href={`/sessions/${sessionId}`}

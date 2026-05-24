@@ -9,14 +9,23 @@ type Props = {
   onConfirm: (corners: Corners) => void;
 };
 
-const CORNER_LABELS = ["Top-left", "Top-right", "Bottom-right", "Bottom-left"] as const;
+const VERTEX_LABELS = [
+  "Top vertex of diamond",
+  "Right vertex of diamond",
+  "Bottom vertex of diamond",
+  "Left vertex of diamond",
+] as const;
+
 const DOT_RADIUS = 10;
 
 /**
- * Tap-to-select four corners of the printed target in this order:
- * TL → TR → BR → BL. Coordinates are stored in the source image's
- * native pixel space (not the display-scaled space), so warpToCanonical
- * gets the right input for getPerspectiveTransform.
+ * Tap-to-select the four vertices of the printed black diamond in this
+ * order: TOP → RIGHT → BOTTOM → LEFT. Coordinates are stored in the source
+ * image's native pixel space so solveHomography gets the right input.
+ *
+ * Sharp printed corners in the centre of frame give 2–5 px tap accuracy —
+ * dramatically better than paper edges (which are blurred by phone cameras
+ * and warped by lens distortion).
  */
 export default function CornerPicker({ image, onConfirm }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -46,7 +55,6 @@ export default function CornerPicker({ image, onConfirm }: Props) {
 
     const scale = displayW / image.naturalWidth;
 
-    // connecting polygon
     if (points.length >= 2) {
       ctx.strokeStyle = "rgba(59, 130, 246, 0.9)";
       ctx.lineWidth = 2;
@@ -101,18 +109,25 @@ export default function CornerPicker({ image, onConfirm }: Props) {
     onConfirm(points as Corners);
   }
 
-  const nextLabel = points.length < 4 ? CORNER_LABELS[points.length] : null;
+  const nextLabel = points.length < 4 ? VERTEX_LABELS[points.length] : null;
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+        Tap the <span className="font-medium">tips</span> of the printed black
+        diamond, in order: top → right → bottom → left. Not the paper corners
+        — the diamond&apos;s four sharp points.
+      </div>
+
+      <DiamondHint />
+
       <div className="text-sm text-zinc-600">
         {nextLabel ? (
           <>
-            Tap the <span className="font-medium">{nextLabel}</span> corner of
-            the target ({points.length + 1} of 4).
+            Tap <span className="font-medium">{nextLabel}</span> ({points.length + 1} of 4).
           </>
         ) : (
-          <>All four corners set — confirm to warp.</>
+          <>All four vertices set — confirm to compute alignment.</>
         )}
       </div>
       <canvas
@@ -146,8 +161,48 @@ export default function CornerPicker({ image, onConfirm }: Props) {
           disabled={points.length !== 4}
           className="flex-[2] rounded bg-black px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
         >
-          Confirm corners
+          Confirm vertices
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Small inline SVG of the target diamond with the 4 tap targets circled. */
+function DiamondHint() {
+  return (
+    <div className="flex items-center gap-3 rounded border border-zinc-200 bg-white px-3 py-2">
+      <svg
+        viewBox="0 0 100 100"
+        className="h-16 w-16 shrink-0"
+        aria-hidden="true"
+      >
+        <polygon points="50,15 85,50 50,85 15,50" fill="#000" />
+        <polygon points="50,35 65,50 50,65 35,50" fill="#fff" />
+        <circle cx="50" cy="50" r="6" fill="#000" />
+        {[
+          { x: 50, y: 15, n: 1 },
+          { x: 85, y: 50, n: 2 },
+          { x: 50, y: 85, n: 3 },
+          { x: 15, y: 50, n: 4 },
+        ].map((p) => (
+          <g key={p.n}>
+            <circle cx={p.x} cy={p.y} r={8} fill="rgba(59,130,246,0.95)" />
+            <text
+              x={p.x}
+              y={p.y + 3}
+              fontSize="9"
+              fontWeight="bold"
+              fill="#fff"
+              textAnchor="middle"
+            >
+              {p.n}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div className="text-xs text-zinc-600">
+        Tap the 4 numbered points on the printed diamond — the sharp tips.
       </div>
     </div>
   );
