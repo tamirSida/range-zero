@@ -34,11 +34,28 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Refetch when either the session id or the round number changes — the
+  // user can navigate /round?n=1 → /round?n=2 in-place without remounting,
+  // and we need the just-saved rounds to populate previousHits.
   useEffect(() => {
+    setSession(undefined);
     getSession(sessionId)
       .then(setSession)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [sessionId]);
+  }, [sessionId, roundNumber]);
+
+  // Reset all per-round state when the user advances to a new round in
+  // place (clicking "Start round N+1" from the saved screen). Without
+  // this, the page would still show round N's photo/homography/hits.
+  useEffect(() => {
+    setStep("capture");
+    setImage(null);
+    setHomography(null);
+    setSavedRound(null);
+    setConfirmedHits([]);
+    setError(null);
+    setSaving(false);
+  }, [roundNumber]);
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -205,12 +222,11 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
             image={image}
             homography={homography}
             previousHits={previousHits(session)}
+            currentRoundHits={confirmedHits}
             expectedNew={session.expectedShotsPerRound}
             averagePoint={savedRound.averagePoint}
             onConfirm={() => {}}
           />
-          {/* hint to the type-checker that confirmedHits is consumed */}
-          <input type="hidden" value={confirmedHits.length} readOnly />
           <div className="flex gap-2">
             <Link
               href={`/sessions/${sessionId}`}

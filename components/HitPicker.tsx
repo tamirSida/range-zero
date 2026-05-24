@@ -18,6 +18,11 @@ type Props = {
   onConfirm: (newHits: NewHit[]) => void;
   confirming?: boolean;
   averagePoint?: Point | null;
+  /** Hits the parent already considers "the current round" — drawn in blue
+   * alongside the user's interactive taps. Used on the saved step where
+   * we want to keep the just-confirmed hits visible even though this is
+   * a fresh component instance. */
+  currentRoundHits?: readonly { x: number; y: number }[];
 };
 
 export type NewHit = {
@@ -48,6 +53,7 @@ export default function HitPicker({
   onConfirm,
   confirming,
   averagePoint,
+  currentRoundHits,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [displayW, setDisplayW] = useState(0);
@@ -89,11 +95,18 @@ export default function HitPicker({
       }
     }
 
-    // New hits — stored as canonical, project back the same way.
+    // New hits — interactive (from internal state) and/or externally-supplied
+    // (the parent passed `currentRoundHits` after confirm). Both render blue.
     if (Hinv) {
       for (const nh of newHits) {
         const px = applyHomography(Hinv, { x: nh.x, y: nh.y });
         drawMarker(ctx, px.x * scale, px.y * scale, COLOR_NEW, true);
+      }
+      if (currentRoundHits) {
+        for (const nh of currentRoundHits) {
+          const px = applyHomography(Hinv, { x: nh.x, y: nh.y });
+          drawMarker(ctx, px.x * scale, px.y * scale, COLOR_NEW, true);
+        }
       }
     }
 
@@ -112,7 +125,16 @@ export default function HitPicker({
       ctx.arc(ax, ay, 7, 0, Math.PI * 2);
       ctx.stroke();
     }
-  }, [image, previousHits, newHits, displayW, displayH, Hinv, averagePoint]);
+  }, [
+    image,
+    previousHits,
+    newHits,
+    currentRoundHits,
+    displayW,
+    displayH,
+    Hinv,
+    averagePoint,
+  ]);
 
   function findNearestNewHit(px: number, py: number): NewHit | null {
     if (!Hinv) return null;
