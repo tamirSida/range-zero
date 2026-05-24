@@ -1,8 +1,10 @@
 import { type FirebaseApp, getApps, initializeApp } from "firebase/app";
+import { type Auth, getAuth as fbGetAuth } from "firebase/auth";
 import { type Firestore, getFirestore } from "firebase/firestore";
 
 let cachedApp: FirebaseApp | null = null;
 let cachedDb: Firestore | null = null;
+let cachedAuth: Auth | null = null;
 
 function getApp(): FirebaseApp {
   if (cachedApp) return cachedApp;
@@ -26,4 +28,10 @@ export function getDb(): Firestore {
   if (cachedDb) return cachedDb;
   cachedDb = getFirestore(getApp());
   return cachedDb;
+}
+
+export function getAuth(): Auth {
+  if (cachedAuth) return cachedAuth;
+  cachedAuth = fbGetAuth(getApp());
+  return cachedAuth;
 }
