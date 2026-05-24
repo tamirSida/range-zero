@@ -14,7 +14,6 @@ type Props = {
   image: HTMLImageElement;
   homography: Matrix3x3;
   previousHits: readonly Hit[];
-  expectedNew: number;
   onConfirm: (newHits: NewHit[]) => void;
   confirming?: boolean;
   averagePoint?: Point | null;
@@ -49,7 +48,6 @@ export default function HitPicker({
   image,
   homography,
   previousHits,
-  expectedNew,
   onConfirm,
   confirming,
   averagePoint,
@@ -177,18 +175,10 @@ export default function HitPicker({
     ]);
   }
 
-  const mismatch = newHits.length !== expectedNew;
-
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
-        <span>
-          New: <span className="font-medium">{newHits.length}</span> /
-          expected <span className="font-medium">{expectedNew}</span>
-        </span>
-        {mismatch && !averagePoint && (
-          <span className="text-amber-600">Tap each new hole</span>
-        )}
+      <div className="rounded border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+        New this round: <span className="font-medium">{newHits.length}</span>
       </div>
 
       <p className="text-xs text-zinc-500">

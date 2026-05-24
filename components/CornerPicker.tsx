@@ -16,7 +16,11 @@ const VERTEX_LABELS = [
   "Left vertex of diamond",
 ] as const;
 
-const DOT_RADIUS = 10;
+// Precision crosshair sizing — small enough that the user can place the
+// reticle on a sub-pixel-precise vertex of the printed diamond.
+const RING_RADIUS = 7;
+const CROSS_HALF = 5;
+const CENTER_DOT = 1.5;
 
 /**
  * Tap-to-select the four vertices of the printed black diamond in this
@@ -72,15 +76,46 @@ export default function CornerPicker({ image, onConfirm }: Props) {
     points.forEach((p, idx) => {
       const x = p.x * scale;
       const y = p.y * scale;
-      ctx.fillStyle = "rgba(59, 130, 246, 0.95)";
+
+      // White halo so the marker stays visible on the black diamond.
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(x, y, DOT_RADIUS, 0, Math.PI * 2);
+      ctx.arc(x, y, RING_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - CROSS_HALF, y); ctx.lineTo(x + CROSS_HALF, y);
+      ctx.moveTo(x, y - CROSS_HALF); ctx.lineTo(x, y + CROSS_HALF);
+      ctx.stroke();
+
+      // Blue ring + crosshair.
+      ctx.strokeStyle = "rgba(59, 130, 246, 1)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(x, y, RING_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - CROSS_HALF, y); ctx.lineTo(x + CROSS_HALF, y);
+      ctx.moveTo(x, y - CROSS_HALF); ctx.lineTo(x, y + CROSS_HALF);
+      ctx.stroke();
+
+      // Solid centre pixel for exact placement.
+      ctx.fillStyle = "rgba(59, 130, 246, 1)";
+      ctx.beginPath();
+      ctx.arc(x, y, CENTER_DOT, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 12px system-ui";
-      ctx.textAlign = "center";
+
+      // Tiny order label outside the reticle so it doesn't occlude the vertex.
+      ctx.font = "bold 11px system-ui";
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(String(idx + 1), x, y);
+      const labelX = x + RING_RADIUS + 4;
+      const labelY = y;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(String(idx + 1), labelX, labelY);
+      ctx.fillStyle = "rgba(59, 130, 246, 1)";
+      ctx.fillText(String(idx + 1), labelX, labelY);
     });
   }, [image, points, displayW, displayH]);
 
@@ -130,14 +165,6 @@ export default function CornerPicker({ image, onConfirm }: Props) {
           <>All four vertices set — confirm to compute alignment.</>
         )}
       </div>
-      <canvas
-        ref={canvasRef}
-        width={displayW}
-        height={displayH}
-        onClick={handleClick}
-        className="block max-w-full touch-manipulation border border-zinc-200"
-        style={{ width: displayW, height: displayH }}
-      />
       <div className="flex gap-2">
         <button
           type="button"
@@ -164,6 +191,14 @@ export default function CornerPicker({ image, onConfirm }: Props) {
           Confirm vertices
         </button>
       </div>
+      <canvas
+        ref={canvasRef}
+        width={displayW}
+        height={displayH}
+        onClick={handleClick}
+        className="block max-w-full touch-manipulation border border-zinc-200"
+        style={{ width: displayW, height: displayH, cursor: "crosshair" }}
+      />
     </div>
   );
 }

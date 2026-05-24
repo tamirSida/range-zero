@@ -25,6 +25,5 @@ export type Session = {
   sessionId: string;
   createdAt: string;
   targetType: "fixed_grid_target";
-  expectedShotsPerRound: number;
   rounds: Round[];
 };

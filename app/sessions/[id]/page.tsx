@@ -52,9 +52,6 @@ export default function SessionPage(props: PageProps<"/sessions/[id]">) {
         </Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Session</h1>
         <p className="font-mono text-xs text-zinc-500">{session.sessionId}</p>
-        <p className="text-sm text-zinc-600">
-          Expected shots/round: {session.expectedShotsPerRound}
-        </p>
       </header>
 
       <section className="flex flex-col gap-2">

@@ -15,14 +15,11 @@ import type { Hit, Round, Session } from "./cv/types";
 
 const SESSIONS = "sessions";
 
-export async function createSession(
-  expectedShotsPerRound: number,
-): Promise<Session> {
+export async function createSession(): Promise<Session> {
   const session: Session = {
     sessionId: uuid(),
     createdAt: new Date().toISOString(),
     targetType: "fixed_grid_target",
-    expectedShotsPerRound,
     rounds: [],
   };
   await setDoc(doc(getDb(), SESSIONS, session.sessionId), session);

@@ -147,8 +147,7 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
           Round {roundNumber}
         </h1>
         <p className="text-xs text-zinc-500">
-          Step: <span className="font-mono">{step}</span> · Expected shots:{" "}
-          {session.expectedShotsPerRound}
+          Step: <span className="font-mono">{step}</span>
         </p>
       </header>
 
@@ -201,7 +200,6 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
             image={image}
             homography={homography}
             previousHits={previousHits(session)}
-            expectedNew={session.expectedShotsPerRound}
             onConfirm={handleConfirmHits}
             confirming={saving}
           />
@@ -223,7 +221,6 @@ export default function RoundPage(props: PageProps<"/sessions/[id]/round">) {
             homography={homography}
             previousHits={previousHits(session)}
             currentRoundHits={confirmedHits}
-            expectedNew={session.expectedShotsPerRound}
             averagePoint={savedRound.averagePoint}
             onConfirm={() => {}}
           />

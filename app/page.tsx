@@ -9,7 +9,6 @@ import type { Session } from "@/lib/cv/types";
 
 export default function Home() {
   const router = useRouter();
-  const [expected, setExpected] = useState(5);
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +23,7 @@ export default function Home() {
     setCreating(true);
     setError(null);
     try {
-      const s = await createSession(expected);
+      const s = await createSession();
       router.push(`/sessions/${s.sessionId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -41,17 +40,6 @@ export default function Home() {
 
       <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4">
         <h2 className="text-base font-medium">Start new session</h2>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          <span>Expected shots per round</span>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={expected}
-            onChange={(e) => setExpected(Math.max(1, Number(e.target.value) || 1))}
-            className="w-20 rounded border border-zinc-300 px-2 py-1 text-right"
-          />
-        </label>
         <button
           type="button"
           onClick={startSession}
